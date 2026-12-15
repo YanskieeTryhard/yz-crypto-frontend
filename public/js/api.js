@@ -8,7 +8,7 @@
         const metaConfigured = document.querySelector('meta[name="api-base-url"]')?.getAttribute('content');
         const viteConfigured = window.__VITE_API_URL__;
         const resolved = storedOverride || serverConfigured || metaConfigured || viteConfigured || window.location.origin;
-        return String(resolved).trim().replace(/\/+$/, '');
+        return String(resolved).trim().replace(/\/+$/, '').replace(/\/api$/i, '');
     }
 
     function getToken() {
