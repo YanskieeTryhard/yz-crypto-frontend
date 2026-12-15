@@ -96,7 +96,9 @@
 
         function updateLiveBadge() {
             if (!liveBadgeEl) return;
-            liveBadgeEl.classList.toggle('hidden', !isRealtimeRange(activeRange));
+            const isLive = isRealtimeRange(activeRange);
+            liveBadgeEl.classList.toggle('hidden', !isLive);
+            liveBadgeEl.classList.toggle('inline-flex', isLive);
         }
 
         function updateOhlcReadout(candle) {
@@ -161,16 +163,120 @@
                 };
         }
 
-        function renderSeries(candles) {
+        let lwcLoadPromise = null;
+        function ensureLightweightCharts() {
+            if (window.LightweightCharts && typeof window.LightweightCharts.createChart === 'function') {
+                return Promise.resolve(true);
+            }
+            if (lwcLoadPromise) return lwcLoadPromise;
+            lwcLoadPromise = new Promise((resolve) => {
+                const script = document.createElement('script');
+                script.src = 'https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js';
+                script.async = true;
+                script.onload = () => resolve(Boolean(window.LightweightCharts && typeof window.LightweightCharts.createChart === 'function'));
+                script.onerror = () => resolve(false);
+                document.head.appendChild(script);
+                setTimeout(() => resolve(Boolean(window.LightweightCharts && typeof window.LightweightCharts.createChart === 'function')), 5000);
+            });
+            return lwcLoadPromise;
+        }
+
+        function renderCanvasFallback(candles) {
+            if (!container || !Array.isArray(candles) || candles.length === 0) return;
+            destroyChart();
+            container.innerHTML = '';
+            const width = Math.max(container.clientWidth || 640, 320);
+            const height = Math.max(container.clientHeight || 300, 220);
+            const canvas = document.createElement('canvas');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.display = 'block';
+            container.appendChild(canvas);
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.scale(dpr, dpr);
+            ctx.fillStyle = '#0B0E11';
+            ctx.fillRect(0, 0, width, height);
+
+            const padL = 14, padR = 72, padT = 18, padB = 26;
+            const plotW = Math.max(10, width - padL - padR);
+            const plotH = Math.max(10, height - padT - padB);
+            const highs = candles.map((c) => Number(c.high ?? c.close));
+            const lows = candles.map((c) => Number(c.low ?? c.close));
+            let minP = Math.min(...lows);
+            let maxP = Math.max(...highs);
+            if (maxP <= minP) { maxP = minP * 1.01 + 0.01; minP = minP * 0.99; }
+            const yOf = (val) => padT + ((maxP - val) / (maxP - minP)) * plotH;
+
+            ctx.strokeStyle = '#1E2329';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#848E9C';
+            ctx.font = '11px Inter, sans-serif';
+            for (let g = 0; g <= 4; g++) {
+                const y = padT + (plotH * g) / 4;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(padL + plotW, y);
+                ctx.stroke();
+                const val = maxP - ((maxP - minP) * g) / 4;
+                ctx.fillText(CryptoAPI.formatUSD(val), padL + plotW + 6, y + 4);
+            }
+
+            const n = candles.length;
+            const stepX = plotW / Math.max(1, n);
+            if (activeType === 'line') {
+                const isUp = Number(candles[n - 1].close) >= Number(candles[0].open);
+                ctx.strokeStyle = isUp ? '#0ECB81' : '#F6465D';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                candles.forEach((c, i) => {
+                    const x = padL + i * stepX + stepX / 2;
+                    const y = yOf(Number(c.close));
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            } else {
+                const bodyW = Math.max(2, Math.min(12, stepX * 0.62));
+                candles.forEach((c, i) => {
+                    const open = Number(c.open), close = Number(c.close);
+                    const high = Number(c.high), low = Number(c.low);
+                    const up = close >= open;
+                    const color = up ? '#0ECB81' : '#F6465D';
+                    const x = padL + i * stepX + stepX / 2;
+                    ctx.strokeStyle = color;
+                    ctx.fillStyle = color;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(x, yOf(high));
+                    ctx.lineTo(x, yOf(low));
+                    ctx.stroke();
+                    const y1 = yOf(Math.max(open, close));
+                    const y2 = yOf(Math.min(open, close));
+                    ctx.fillRect(x - bodyW / 2, y1, bodyW, Math.max(2, y2 - y1));
+                });
+            }
+        }
+
+        async function renderSeries(candles) {
             if (!container || !Array.isArray(candles) || candles.length === 0) return;
             lastCandles = candles;
             updateOhlcReadout(candles[candles.length - 1]);
             updateRangeChange(candles);
             updateLiveBadge();
 
-            if (!window.LightweightCharts || typeof window.LightweightCharts.createChart !== 'function') {
-                container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-[#848E9C]">Library grafik candlestick gagal dimuat. Periksa koneksi internet Anda.</div>`;
+            const hasLwc = await ensureLightweightCharts();
+            if (!hasLwc) {
+                renderCanvasFallback(candles);
                 return;
+            }
+
+            if (container.clientWidth === 0 || container.clientHeight === 0) {
+                await new Promise((r) => requestAnimationFrame(r));
             }
 
             if (resizeObserver) {

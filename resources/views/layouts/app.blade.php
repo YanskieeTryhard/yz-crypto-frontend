@@ -218,7 +218,7 @@
         </div>
     </footer>
 
-    <script src="{{ asset('js/api.js') }}"></script>
+    <script src="{{ asset('js/api.js') }}?v={{ filemtime(public_path('js/api.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             if (window.CryptoAPI) {

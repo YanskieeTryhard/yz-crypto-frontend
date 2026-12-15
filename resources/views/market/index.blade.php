@@ -23,7 +23,7 @@
                         </select>
                         <span id="market-chart-price" class="text-sm font-bold text-[#EAECEF] tabular-nums">-</span>
                         <span id="market-chart-range-change" class="text-xs font-semibold tabular-nums text-[#848E9C]">-</span>
-                        <span id="market-chart-live-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[10px] font-semibold text-[#0ECB81]">
+                        <span id="market-chart-live-badge" class="hidden items-center gap-1 px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[10px] font-semibold text-[#0ECB81]">
                             <span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81] animate-pulse"></span>
                             LIVE
                         </span>
@@ -154,6 +154,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/candlestick-chart.js') }}"></script>
-<script src="{{ asset('js/market.js') }}"></script>
+<script src="{{ asset('js/candlestick-chart.js') }}?v={{ filemtime(public_path('js/candlestick-chart.js')) }}"></script>
+<script src="{{ asset('js/market.js') }}?v={{ filemtime(public_path('js/market.js')) }}"></script>
 @endpush

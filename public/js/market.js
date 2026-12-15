@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeChartRange = '1w';
     let activeChartType = 'candlestick';
 
-    const marketChart = (chartContainerEl && window.CryptoCandlestickChart)
+    let marketChart = (chartContainerEl && window.CryptoCandlestickChart)
         ? window.CryptoCandlestickChart.create({
             container: chartContainerEl,
             ohlcReadoutEl: chartOhlcEl,
@@ -41,6 +41,22 @@ document.addEventListener('DOMContentLoaded', () => {
             initialType: activeChartType,
         })
         : null;
+
+    function getOrCreateMarketChart() {
+        if (!marketChart && chartContainerEl && window.CryptoCandlestickChart) {
+            marketChart = window.CryptoCandlestickChart.create({
+                container: chartContainerEl,
+                ohlcReadoutEl: chartOhlcEl,
+                sourceLabelEl: chartSourceEl,
+                rangeChangeEl: chartRangeChangeEl,
+                liveBadgeEl: chartLiveBadgeEl,
+                priceEl: chartPriceEl,
+                initialRange: activeChartRange,
+                initialType: activeChartType,
+            });
+        }
+        return marketChart;
+    }
 
     function syncChartCoinSelector() {
         if (!chartCoinSelect || allCoins.length === 0) return;
@@ -55,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadSelectedMarketChart(coinOrId = null) {
-        if (!marketChart || allCoins.length === 0) return;
+        if (allCoins.length === 0) return;
         const targetId = coinOrId ? String(coinOrId) : (selectedChartCoinId || String(allCoins[0].id));
         const coin = allCoins.find((c) => String(c.id) === targetId) || allCoins[0];
         if (!coin) return;
@@ -73,7 +89,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 : CryptoAPI.escapeHtml(coin.symbol.slice(0, 3) || '?');
         }
 
-        marketChart.load(coin, activeChartRange, activeChartType);
+        const chartInstance = getOrCreateMarketChart();
+        if (!chartInstance) {
+            if (chartSourceEl) {
+                chartSourceEl.textContent = 'Komponen grafik belum siap. Silakan muat ulang halaman (Ctrl+F5).';
+            }
+            return;
+        }
+        chartInstance.load(coin, activeChartRange, activeChartType);
     }
 
     function getCoinKeys(coin) {
@@ -362,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? 'market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
                     : 'market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition';
             });
-            marketChart?.setType(activeChartType);
+            getOrCreateMarketChart()?.setType(activeChartType);
         });
     });
 

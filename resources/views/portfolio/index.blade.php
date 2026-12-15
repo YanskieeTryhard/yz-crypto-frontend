@@ -177,5 +177,5 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/portfolio.js') }}"></script>
+<script src="{{ asset('js/portfolio.js') }}?v={{ filemtime(public_path('js/portfolio.js')) }}"></script>
 @endpush
