@@ -2,8 +2,64 @@
 
 @section('title', 'Market — YZ Cryptocurrency')
 
+@push('head')
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+@endpush
+
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+    <!-- Market Candlestick Chart Card -->
+    <div id="market-chart-card" class="rounded-lg border border-[#2B3139] bg-[#181A20] p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <div id="market-chart-avatar" class="w-8 h-8 rounded-full bg-[#2B3139] border border-[#2B3139] flex items-center justify-center text-xs font-semibold text-[#EAECEF] shrink-0">
+                    BTC
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="market-chart-coin-select"
+                                class="h-7 rounded-md border border-[#2B3139] bg-[#0B0E11] px-2 text-xs font-semibold text-[#EAECEF] focus:border-[#474D57] focus:outline-none">
+                            <option value="bitcoin">Bitcoin (BTC)</option>
+                        </select>
+                        <span id="market-chart-price" class="text-sm font-bold text-[#EAECEF] tabular-nums">-</span>
+                        <span id="market-chart-range-change" class="text-xs font-semibold tabular-nums text-[#848E9C]">-</span>
+                    </div>
+                    <p id="market-chart-source" class="text-[11px] text-[#848E9C] mt-0.5">Memuat chart candlestick...</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Chart Style Toggle -->
+                <div class="inline-flex items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
+                    <button type="button" data-market-chart-type="candlestick"
+                            class="market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">
+                        Candlestick
+                    </button>
+                    <button type="button" data-market-chart-type="line"
+                            class="market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">
+                        Garis
+                    </button>
+                </div>
+
+                <!-- Timeframe Selector: 24J, Week, Month, Years, YTD -->
+                <div class="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
+                    <button type="button" data-market-tf="24h" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
+                    <button type="button" data-market-tf="1w" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
+                    <button type="button" data-market-tf="1m" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
+                    <button type="button" data-market-tf="1y" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
+                    <button type="button" data-market-tf="ytd" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- OHLC Readout Bar -->
+        <div id="market-chart-ohlc" class="text-[11px] font-mono bg-[#0B0E11] border border-[#2B3139] rounded-md px-3 py-1.5 text-[#848E9C]">
+            O: - &nbsp; H: - &nbsp; L: - &nbsp; C: -
+        </div>
+
+        <div id="market-candlestick-container" class="w-full h-72 sm:h-80 rounded-md overflow-hidden border border-[#2B3139] bg-[#0B0E11]"></div>
+    </div>
+
     <!-- Controls Bar -->
     <div class="rounded-lg border border-[#2B3139] bg-[#181A20] p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-center gap-1.5">
@@ -92,5 +148,6 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/candlestick-chart.js') }}"></script>
 <script src="{{ asset('js/market.js') }}"></script>
 @endpush

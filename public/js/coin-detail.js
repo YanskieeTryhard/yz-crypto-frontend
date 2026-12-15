@@ -16,6 +16,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const coinMcapEl = document.getElementById('coin-mcap');
     const coinVolumeEl = document.getElementById('coin-volume');
     const chartSourceLabel = document.getElementById('chart-source-label');
+    const coinRangeChangeEl = document.getElementById('coin-range-change');
+    const coinChartOhlcEl = document.getElementById('coin-chart-ohlc');
+    const chartContainerEl = document.getElementById('price-chart-container');
+    const chartTypeButtons = document.querySelectorAll('.chart-type-btn');
 
     const tabBuy = document.getElementById('tab-buy');
     const tabSell = document.getElementById('tab-sell');
@@ -46,11 +50,21 @@ document.addEventListener('DOMContentLoaded', () => {
     let tradeSide = 'buy';
     let selectedLeverage = 1;
     let ownedPositionLeverage = 1;
-    let activeTimeframe = '24h';
-    let priceChart = null;
+    let activeTimeframe = '1w';
+    let activeChartType = 'candlestick';
     let usdtBalance = null;
     let ownedCoinBalance = null;
-    let apiHistoryPoints = null;
+
+    const detailChart = (chartContainerEl && window.CryptoCandlestickChart)
+        ? window.CryptoCandlestickChart.create({
+            container: chartContainerEl,
+            ohlcReadoutEl: coinChartOhlcEl,
+            sourceLabelEl: chartSourceLabel,
+            rangeChangeEl: coinRangeChangeEl,
+            initialRange: activeTimeframe,
+            initialType: activeChartType,
+        })
+        : null;
 
     function showTradeAlert(message, type = 'error') {
         tradeAlert.className = `mb-3 rounded-md border px-3 py-2 text-xs ${
@@ -150,143 +164,9 @@ document.addEventListener('DOMContentLoaded', () => {
         updateBuyRemainingDisplay();
     }
 
-    function extractHistorySeries(raw) {
-        if (!raw || typeof raw !== 'object') return null;
-        const candidates = [
-            raw.prices,
-            raw.history,
-            raw.chart,
-            raw.chart_data,
-            raw.price_history,
-            raw.sparkline_in_7d?.price,
-            raw.sparkline,
-        ];
-        for (const candidate of candidates) {
-            if (Array.isArray(candidate) && candidate.length >= 2) {
-                return candidate.map((point, idx) => {
-                    if (Array.isArray(point)) {
-                        return { label: new Date(point[0]).toLocaleDateString('id-ID'), value: Number(point[1]) };
-                    }
-                    if (typeof point === 'object' && point !== null) {
-                        return {
-                            label: point.label || point.date || point.time || CryptoAPI.formatDate(point.timestamp || point.created_at) || `#${idx + 1}`,
-                            value: Number(point.price ?? point.close ?? point.value ?? 0),
-                        };
-                    }
-                    return { label: `#${idx + 1}`, value: Number(point) };
-                }).filter((p) => Number.isFinite(p.value) && p.value > 0);
-            }
-        }
-        return null;
-    }
-
-    function buildChartSeries(coin, timeframe) {
-        if (apiHistoryPoints && apiHistoryPoints.length >= 2) {
-            chartSourceLabel.textContent = `Data historis harga dari API (${coin.symbol})`;
-            return apiHistoryPoints;
-        }
-
-        const pointCount = timeframe === '24h' ? 24 : timeframe === '7d' ? 28 : 30;
-        const current = coin.price || 100;
-        const pct24h = Number.isFinite(coin.change24h) ? coin.change24h / 100 : 0;
-        const scaleFactor = timeframe === '24h' ? 1 : timeframe === '7d' ? 1.8 : 2.6;
-        const startPrice = current / (1 + pct24h * scaleFactor || 1);
-
-        // Deterministic wave anchored to coin symbol so chart looks realistic and consistent
-        const seed = (coin.symbol || 'BTC').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-        const series = [];
-        const now = Date.now();
-        const stepMs = timeframe === '24h' ? 3600 * 1000 : timeframe === '7d' ? 6 * 3600 * 1000 : 24 * 3600 * 1000;
-
-        for (let i = 0; i < pointCount; i++) {
-            const progress = i / (pointCount - 1);
-            const trend = startPrice + (current - startPrice) * progress;
-            const wave = Math.sin((i + seed) * 0.65) * 0.015 + Math.cos((i * 1.3 + seed) * 0.4) * 0.008;
-            const value = i === pointCount - 1 ? current : Math.max(0.000001, trend * (1 + wave * (1 - progress * 0.5)));
-
-            const pointDate = new Date(now - (pointCount - 1 - i) * stepMs);
-            const label = timeframe === '24h'
-                ? pointDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-                : pointDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-
-            series.push({ label, value });
-        }
-
-        chartSourceLabel.textContent = `Simulasi pergerakan harga berdasarkan harga live API (${timeframe.toUpperCase()})`;
-        return series;
-    }
-
     function renderChart(coin, timeframe) {
-        const ctx = document.getElementById('price-chart').getContext('2d');
-        const series = buildChartSeries(coin, timeframe);
-        const isPositive = coin.change24h >= 0;
-        const strokeColor = isPositive ? '#0ECB81' : '#F6465D';
-
-        const gradient = ctx.createLinearGradient(0, 0, 0, 320);
-        gradient.addColorStop(0, isPositive ? 'rgba(14, 203, 129, 0.16)' : 'rgba(246, 70, 93, 0.16)');
-        gradient.addColorStop(1, 'rgba(24, 26, 32, 0)');
-
-        if (priceChart) {
-            priceChart.destroy();
-        }
-
-        priceChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: series.map((s) => s.label),
-                datasets: [{
-                    label: `${coin.symbol} (USD)`,
-                    data: series.map((s) => s.value),
-                    borderColor: strokeColor,
-                    backgroundColor: gradient,
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.25,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    pointHoverBackgroundColor: strokeColor,
-                    pointHoverBorderColor: '#181A20',
-                    pointHoverBorderWidth: 2,
-                }],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: {
-                    mode: 'index',
-                    intersect: false,
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#0B0E11',
-                        titleColor: '#848E9C',
-                        bodyColor: '#EAECEF',
-                        borderColor: '#2B3139',
-                        borderWidth: 1,
-                        padding: 8,
-                        callbacks: {
-                            label: (context) => `Harga: ${CryptoAPI.formatUSD(context.parsed.y)}`,
-                        },
-                    },
-                },
-                scales: {
-                    x: {
-                        grid: { color: '#2B3139', drawBorder: false },
-                        ticks: { color: '#848E9C', maxTicksLimit: 7, font: { size: 11, family: 'Inter' } },
-                    },
-                    y: {
-                        position: 'right',
-                        grid: { color: '#2B3139', drawBorder: false },
-                        ticks: {
-                            color: '#848E9C',
-                            font: { size: 11, family: 'Inter' },
-                            callback: (val) => CryptoAPI.formatUSD(val),
-                        },
-                    },
-                },
-            },
-        });
+        if (!detailChart || !coin) return;
+        detailChart.load(coin, timeframe, activeChartType);
     }
 
     function renderCoinHeader(coin) {
@@ -411,7 +291,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             currentCoin = CryptoAPI.normalizeCoin(coinRaw);
-            apiHistoryPoints = extractHistorySeries(coinRaw);
 
             renderCoinHeader(currentCoin);
             renderChart(currentCoin, activeTimeframe);
@@ -434,12 +313,24 @@ document.addEventListener('DOMContentLoaded', () => {
             activeTimeframe = btn.dataset.tf;
             tfButtons.forEach((b) => {
                 b.className = b.dataset.tf === activeTimeframe
-                    ? 'tf-btn px-2.5 py-1 rounded text-xs font-medium bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
+                    ? 'tf-btn px-2.5 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
                     : 'tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition';
             });
             if (currentCoin) {
                 renderChart(currentCoin, activeTimeframe);
             }
+        });
+    });
+
+    chartTypeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeChartType = btn.dataset.chartType || 'candlestick';
+            chartTypeButtons.forEach((b) => {
+                b.className = b.dataset.chartType === activeChartType
+                    ? 'chart-type-btn px-2.5 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
+                    : 'chart-type-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition';
+            });
+            detailChart?.setType(activeChartType);
         });
     });
 

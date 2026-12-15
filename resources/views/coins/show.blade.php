@@ -3,7 +3,7 @@
 @section('title', 'Detail Koin & Trading — YZ Cryptocurrency')
 
 @push('head')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 @endpush
 
 @section('content')
@@ -69,21 +69,34 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <!-- Chart Card (2 cols) -->
         <div class="lg:col-span-2 rounded-lg border border-[#2B3139] bg-[#181A20] p-4 flex flex-col">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div>
-                    <h2 class="text-sm font-semibold text-[#EAECEF]">Grafik Pergerakan Harga</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-semibold text-[#EAECEF]">Grafik Pergerakan Harga</h2>
+                        <span id="coin-range-change" class="text-xs font-semibold tabular-nums text-[#848E9C]"></span>
+                    </div>
                     <p id="chart-source-label" class="text-[11px] text-[#848E9C] mt-0.5">Memuat grafik harga...</p>
                 </div>
-                <div class="inline-flex items-center gap-1 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139] self-start">
-                    <button type="button" data-tf="24h" class="tf-btn px-2.5 py-1 rounded text-xs font-medium bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">24J</button>
-                    <button type="button" data-tf="7d" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">7H</button>
-                    <button type="button" data-tf="30d" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">30H</button>
+                <div class="flex flex-wrap items-center gap-2 self-start">
+                    <div class="inline-flex items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
+                        <button type="button" data-chart-type="candlestick" class="chart-type-btn px-2.5 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">Candlestick</button>
+                        <button type="button" data-chart-type="line" class="chart-type-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">Garis</button>
+                    </div>
+                    <div class="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
+                        <button type="button" data-tf="24h" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
+                        <button type="button" data-tf="1w" class="tf-btn px-2.5 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
+                        <button type="button" data-tf="1m" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
+                        <button type="button" data-tf="1y" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
+                        <button type="button" data-tf="ytd" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
+                    </div>
                 </div>
             </div>
 
-            <div class="relative h-72 sm:h-96 w-full">
-                <canvas id="price-chart"></canvas>
+            <div id="coin-chart-ohlc" class="mb-3 text-[11px] font-mono bg-[#0B0E11] border border-[#2B3139] rounded-md px-3 py-1.5 text-[#848E9C]">
+                O: - &nbsp; H: - &nbsp; L: - &nbsp; C: -
             </div>
+
+            <div id="price-chart-container" class="relative h-72 sm:h-96 w-full rounded-md overflow-hidden border border-[#2B3139] bg-[#0B0E11]"></div>
         </div>
 
         <!-- Trading Simulation Form (1 col) -->
@@ -208,5 +221,6 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/candlestick-chart.js') }}"></script>
 <script src="{{ asset('js/coin-detail.js') }}"></script>
 @endpush

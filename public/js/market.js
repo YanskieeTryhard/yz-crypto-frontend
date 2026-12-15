@@ -11,9 +11,67 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabButtons = document.querySelectorAll('.market-tab');
     const tabWatchlistBadge = document.getElementById('tab-watchlist-badge');
 
+    const chartCoinSelect = document.getElementById('market-chart-coin-select');
+    const chartAvatarEl = document.getElementById('market-chart-avatar');
+    const chartPriceEl = document.getElementById('market-chart-price');
+    const chartRangeChangeEl = document.getElementById('market-chart-range-change');
+    const chartSourceEl = document.getElementById('market-chart-source');
+    const chartOhlcEl = document.getElementById('market-chart-ohlc');
+    const chartContainerEl = document.getElementById('market-candlestick-container');
+    const chartTfButtons = document.querySelectorAll('.market-tf-btn');
+    const chartTypeButtons = document.querySelectorAll('.market-chart-type-btn');
+
     let allCoins = [];
     let watchlistMap = new Map();
     let activeTab = 'all';
+    let selectedChartCoinId = null;
+    let activeChartRange = '1w';
+    let activeChartType = 'candlestick';
+
+    const marketChart = (chartContainerEl && window.CryptoCandlestickChart)
+        ? window.CryptoCandlestickChart.create({
+            container: chartContainerEl,
+            ohlcReadoutEl: chartOhlcEl,
+            sourceLabelEl: chartSourceEl,
+            rangeChangeEl: chartRangeChangeEl,
+            initialRange: activeChartRange,
+            initialType: activeChartType,
+        })
+        : null;
+
+    function syncChartCoinSelector() {
+        if (!chartCoinSelect || allCoins.length === 0) return;
+        const prev = selectedChartCoinId || chartCoinSelect.value;
+        chartCoinSelect.innerHTML = allCoins.map((coin) => (
+            `<option value="${CryptoAPI.escapeHtml(String(coin.id))}">${CryptoAPI.escapeHtml(coin.name)} (${CryptoAPI.escapeHtml(coin.symbol)})</option>`
+        )).join('');
+
+        const matched = allCoins.find((c) => String(c.id) === String(prev)) || allCoins[0];
+        selectedChartCoinId = String(matched.id);
+        chartCoinSelect.value = selectedChartCoinId;
+    }
+
+    function loadSelectedMarketChart(coinOrId = null) {
+        if (!marketChart || allCoins.length === 0) return;
+        const targetId = coinOrId ? String(coinOrId) : (selectedChartCoinId || String(allCoins[0].id));
+        const coin = allCoins.find((c) => String(c.id) === targetId) || allCoins[0];
+        if (!coin) return;
+
+        selectedChartCoinId = String(coin.id);
+        if (chartCoinSelect) {
+            chartCoinSelect.value = selectedChartCoinId;
+        }
+        if (chartPriceEl) {
+            chartPriceEl.textContent = CryptoAPI.formatUSD(coin.price);
+        }
+        if (chartAvatarEl) {
+            chartAvatarEl.innerHTML = coin.image
+                ? `<img src="${CryptoAPI.escapeHtml(coin.image)}" alt="${CryptoAPI.escapeHtml(coin.symbol)}" class="w-full h-full rounded-full object-cover">`
+                : CryptoAPI.escapeHtml(coin.symbol.slice(0, 3) || '?');
+        }
+
+        marketChart.load(coin, activeChartRange, activeChartType);
+    }
 
     function getCoinKeys(coin) {
         return [
@@ -129,6 +187,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="py-2.5 pl-3 pr-4 text-right">
                         <div class="inline-flex items-center justify-end gap-1.5">
                             <button type="button"
+                                    data-chart-coin="${CryptoAPI.escapeHtml(coin.id)}"
+                                    class="chart-coin-btn h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[#B7BDC6] hover:text-[#EAECEF] text-xs font-medium transition cursor-pointer">
+                                Chart
+                            </button>
+                            <button type="button"
                                     data-coin-id="${CryptoAPI.escapeHtml(coin.id)}"
                                     class="watchlist-btn h-7 inline-flex items-center gap-1 px-2.5 rounded-md border text-xs font-medium transition cursor-pointer ${
                                         inWatchlist
@@ -193,6 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const rawList = CryptoAPI.extractList(marketRes, ['data', 'coins', 'market', 'markets', 'items']);
             allCoins = rawList.map((item) => CryptoAPI.normalizeCoin(item));
 
+            syncChartCoinSelector();
+            loadSelectedMarketChart(selectedChartCoinId);
             renderTable();
 
             const now = new Date();
@@ -257,9 +322,45 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     tbody.addEventListener('click', (e) => {
+        const chartBtn = e.target.closest('.chart-coin-btn');
+        if (chartBtn) {
+            loadSelectedMarketChart(chartBtn.dataset.chartCoin);
+            document.getElementById('market-chart-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
         const btn = e.target.closest('.watchlist-btn');
         if (!btn) return;
         toggleWatchlist(btn.dataset.coinId, btn);
+    });
+
+    chartCoinSelect?.addEventListener('change', () => {
+        loadSelectedMarketChart(chartCoinSelect.value);
+    });
+
+    chartTfButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeChartRange = btn.dataset.marketTf || '1w';
+            chartTfButtons.forEach((b) => {
+                const isActive = b.dataset.marketTf === activeChartRange;
+                b.className = isActive
+                    ? 'market-tf-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
+                    : 'market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition';
+            });
+            loadSelectedMarketChart(selectedChartCoinId);
+        });
+    });
+
+    chartTypeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeChartType = btn.dataset.marketChartType || 'candlestick';
+            chartTypeButtons.forEach((b) => {
+                const isActive = b.dataset.marketChartType === activeChartType;
+                b.className = isActive
+                    ? 'market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition'
+                    : 'market-chart-type-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition';
+            });
+            marketChart?.setType(activeChartType);
+        });
     });
 
     tabButtons.forEach((btn) => {
