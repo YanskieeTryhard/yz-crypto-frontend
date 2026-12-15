@@ -23,6 +23,10 @@
                         </select>
                         <span id="market-chart-price" class="text-sm font-bold text-[#EAECEF] tabular-nums">-</span>
                         <span id="market-chart-range-change" class="text-xs font-semibold tabular-nums text-[#848E9C]">-</span>
+                        <span id="market-chart-live-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[10px] font-semibold text-[#0ECB81]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81] animate-pulse"></span>
+                            LIVE
+                        </span>
                     </div>
                     <p id="market-chart-source" class="text-[11px] text-[#848E9C] mt-0.5">Memuat chart candlestick...</p>
                 </div>
@@ -41,13 +45,15 @@
                     </button>
                 </div>
 
-                <!-- Timeframe Selector: 24J, Week, Month, Years, YTD -->
+                <!-- Timeframe Selector: 1m, 5m, 24J, Week, Month, Years, YTD -->
                 <div class="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
-                    <button type="button" data-market-tf="24h" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
-                    <button type="button" data-market-tf="1w" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
-                    <button type="button" data-market-tf="1m" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
-                    <button type="button" data-market-tf="1y" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
-                    <button type="button" data-market-tf="ytd" class="market-tf-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
+                    <button type="button" data-market-tf="1min" title="1 Menit (Realtime)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1m</button>
+                    <button type="button" data-market-tf="5min" title="5 Menit (Realtime)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">5m</button>
+                    <button type="button" data-market-tf="24h" title="24 Jam" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
+                    <button type="button" data-market-tf="1w" title="1 Minggu (Week)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
+                    <button type="button" data-market-tf="1m" title="1 Bulan (Month)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
+                    <button type="button" data-market-tf="1y" title="1 Tahun (Years)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
+                    <button type="button" data-market-tf="ytd" title="Year-to-Date (YTD)" class="market-tf-btn px-2 py-1 rounded text-[11px] font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
                 </div>
             </div>
         </div>

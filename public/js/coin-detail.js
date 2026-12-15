@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const coinVolumeEl = document.getElementById('coin-volume');
     const chartSourceLabel = document.getElementById('chart-source-label');
     const coinRangeChangeEl = document.getElementById('coin-range-change');
+    const coinChartLiveBadgeEl = document.getElementById('coin-chart-live-badge');
     const coinChartOhlcEl = document.getElementById('coin-chart-ohlc');
     const chartContainerEl = document.getElementById('price-chart-container');
     const chartTypeButtons = document.querySelectorAll('.chart-type-btn');
@@ -61,6 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ohlcReadoutEl: coinChartOhlcEl,
             sourceLabelEl: chartSourceLabel,
             rangeChangeEl: coinRangeChangeEl,
+            liveBadgeEl: coinChartLiveBadgeEl,
+            priceEl: coinPriceEl,
             initialRange: activeTimeframe,
             initialType: activeChartType,
         })

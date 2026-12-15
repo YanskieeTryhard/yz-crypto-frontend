@@ -74,6 +74,10 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-sm font-semibold text-[#EAECEF]">Grafik Pergerakan Harga</h2>
                         <span id="coin-range-change" class="text-xs font-semibold tabular-nums text-[#848E9C]"></span>
+                        <span id="coin-chart-live-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[10px] font-semibold text-[#0ECB81]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81] animate-pulse"></span>
+                            LIVE
+                        </span>
                     </div>
                     <p id="chart-source-label" class="text-[11px] text-[#848E9C] mt-0.5">Memuat grafik harga...</p>
                 </div>
@@ -83,11 +87,13 @@
                         <button type="button" data-chart-type="line" class="chart-type-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">Garis</button>
                     </div>
                     <div class="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[#0B0E11] p-0.5 border border-[#2B3139]">
-                        <button type="button" data-tf="24h" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
-                        <button type="button" data-tf="1w" class="tf-btn px-2.5 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
-                        <button type="button" data-tf="1m" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
-                        <button type="button" data-tf="1y" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
-                        <button type="button" data-tf="ytd" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
+                        <button type="button" data-tf="1min" title="1 Menit (Realtime)" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1m</button>
+                        <button type="button" data-tf="5min" title="5 Menit (Realtime)" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">5m</button>
+                        <button type="button" data-tf="24h" title="24 Jam" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">24J</button>
+                        <button type="button" data-tf="1w" title="1 Minggu (Week)" class="tf-btn px-2 py-1 rounded text-xs font-semibold bg-[#2B3139] text-[#EAECEF] cursor-pointer transition">1W</button>
+                        <button type="button" data-tf="1m" title="1 Bulan (Month)" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1M</button>
+                        <button type="button" data-tf="1y" title="1 Tahun (Years)" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">1Y</button>
+                        <button type="button" data-tf="ytd" title="Year-to-Date (YTD)" class="tf-btn px-2 py-1 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] cursor-pointer transition">YTD</button>
                     </div>
                 </div>
             </div>

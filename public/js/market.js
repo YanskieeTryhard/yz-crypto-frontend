@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const chartAvatarEl = document.getElementById('market-chart-avatar');
     const chartPriceEl = document.getElementById('market-chart-price');
     const chartRangeChangeEl = document.getElementById('market-chart-range-change');
+    const chartLiveBadgeEl = document.getElementById('market-chart-live-badge');
     const chartSourceEl = document.getElementById('market-chart-source');
     const chartOhlcEl = document.getElementById('market-chart-ohlc');
     const chartContainerEl = document.getElementById('market-candlestick-container');
@@ -34,6 +35,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ohlcReadoutEl: chartOhlcEl,
             sourceLabelEl: chartSourceEl,
             rangeChangeEl: chartRangeChangeEl,
+            liveBadgeEl: chartLiveBadgeEl,
+            priceEl: chartPriceEl,
             initialRange: activeChartRange,
             initialType: activeChartType,
         })
