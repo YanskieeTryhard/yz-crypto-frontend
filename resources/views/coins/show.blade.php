@@ -133,6 +133,24 @@
                                class="w-full rounded-md border border-[#2B3139] bg-[#0B0E11] px-3 py-2 text-xs font-medium text-[#B7BDC6] tabular-nums focus:outline-none">
                     </div>
 
+                    <!-- Leverage Selector -->
+                    <div id="leverage-section">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="block text-[11px] font-medium text-[#848E9C]">Leverage Trading</span>
+                            <span id="leverage-mode-badge" class="px-1.5 py-0.5 rounded bg-[#2B3139] text-[10px] font-semibold text-[#EAECEF] tabular-nums">1x Spot</span>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button type="button" data-leverage="1" class="lev-btn py-1 rounded-md border border-[#EAECEF] bg-[#2B3139] text-[11px] font-semibold text-[#EAECEF] tabular-nums cursor-pointer transition">1x</button>
+                            <button type="button" data-leverage="2" class="lev-btn py-1 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#B7BDC6] tabular-nums cursor-pointer transition">2x</button>
+                            <button type="button" data-leverage="5" class="lev-btn py-1 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#B7BDC6] tabular-nums cursor-pointer transition">5x</button>
+                            <button type="button" data-leverage="10" class="lev-btn py-1 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#B7BDC6] tabular-nums cursor-pointer transition">10x</button>
+                            <button type="button" data-leverage="20" class="lev-btn py-1 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#B7BDC6] tabular-nums cursor-pointer transition">20x</button>
+                        </div>
+                        <p id="leverage-hint" class="hidden mt-1 text-[10px] text-[#F0B90B]">
+                            Mode Margin aktif: daya beli meningkat sesuai leverage, margin awal = Nilai Posisi / Leverage.
+                        </p>
+                    </div>
+
                     <div>
                         <div class="flex items-center justify-between mb-1">
                             <label for="trade-amount" class="block text-[11px] font-medium text-[#848E9C]">Jumlah (<span class="trade-coin-symbol">Koin</span>)</label>
@@ -152,21 +170,25 @@
 
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label for="trade-total" class="block text-[11px] font-medium text-[#848E9C]">Estimasi Total (USDT)</label>
+                            <label for="trade-total" class="block text-[11px] font-medium text-[#848E9C]">Nilai Posisi (USDT)</label>
                             <span id="trade-inline-usdt-hint" class="text-[11px] text-[#848E9C] tabular-nums"></span>
                         </div>
                         <input id="trade-total" type="number" step="any" min="0" placeholder="0.00"
                                class="w-full rounded-md border border-[#2B3139] bg-[#0B0E11] px-3 py-2 text-xs text-[#EAECEF] tabular-nums placeholder-[#5E6673] focus:border-[#474D57] focus:outline-none">
                     </div>
 
-                    <!-- Live Remaining USDT Balance Indicator inside Buy Form -->
-                    <div id="buy-remaining-box" class="rounded-md border border-[#2B3139] bg-[#0B0E11] px-3 py-2 text-xs space-y-1">
+                    <!-- Live Margin & Remaining USDT Balance Indicator inside Buy Form -->
+                    <div id="buy-remaining-box" class="rounded-md border border-[#2B3139] bg-[#0B0E11] px-3 py-2 text-xs space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[#848E9C]">Margin Dibutuhkan</span>
+                            <span id="buy-margin-required" class="font-semibold text-[#EAECEF] tabular-nums">$0.00 USDT</span>
+                        </div>
                         <div class="flex items-center justify-between">
                             <span class="text-[#848E9C]">Sisa Saldo Setelah Beli</span>
                             <span id="buy-remaining-usdt" class="font-semibold text-[#EAECEF] tabular-nums">-</span>
                         </div>
                         <p id="buy-insufficient-warning" class="hidden text-[11px] font-medium text-[#F6465D]">
-                            Saldo USDT Anda tidak mencukupi untuk nominal pembelian ini.
+                            Saldo USDT Anda tidak mencukupi untuk margin pembelian ini.
                         </p>
                     </div>
 

@@ -25,7 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const exportPdfLabel = document.getElementById('export-pdf-label');
 
     const pdfPreviewModal = document.getElementById('pdf-preview-modal');
-    const pdfPreviewFrame = document.getElementById('pdf-preview-frame');
+    const pdfPreviewTitle = document.getElementById('pdf-preview-title');
+    const pdfPreviewSubtitle = document.getElementById('pdf-preview-subtitle');
+    const receiptPreviewBody = document.getElementById('receipt-preview-body');
     const pdfPreviewNewTabBtn = document.getElementById('pdf-preview-newtab');
     const pdfPreviewDownloadBtn = document.getElementById('pdf-preview-download');
     const pdfPreviewCloseBtn = document.getElementById('pdf-preview-close');
@@ -34,8 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const AUTO_REFRESH_INTERVAL_MS = 30000;
     let autoRefreshTimer = null;
     let isLoadingPortfolio = false;
-    let previewObjectUrl = null;
+    let activeReceiptTxId = null;
     let allTransactions = [];
+    let filteredTransactionsCache = [];
     let currentUsdtBalance = 0;
     let currentTotalCryptoValue = 0;
     let currentPnlState = { pnlUsd: 0, pnlPct: 0, hasPnl: false };
@@ -88,11 +91,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 ) ?? 0;
 
                 const explicitValue = CryptoAPI.parseNumericValue(
-                    item.current_value ?? item.asset_value ?? item.estimated_value ?? item.value ?? item.total_value
+                    item.equity_usdt ?? item.estimated_value_usdt ?? item.current_value ?? item.asset_value ?? item.estimated_value ?? item.value ?? item.total_value
                 );
-                const estimatedValue = currentPrice > 0
-                    ? quantity * currentPrice
-                    : (explicitValue ?? 0);
+                const leverage = Math.max(1, Number(item.leverage ?? 1) || 1);
+                const borrowedUsdt = CryptoAPI.parseNumericValue(item.borrowed_usdt) ?? 0;
+                const marginUsdt = CryptoAPI.parseNumericValue(item.margin_usdt) ?? (avgPrice > 0 ? quantity * avgPrice : 0);
+                const grossValue = currentPrice > 0 ? quantity * currentPrice : (explicitValue ?? 0);
+                const estimatedValue = item.equity_usdt !== undefined
+                    ? (CryptoAPI.parseNumericValue(item.equity_usdt) ?? grossValue)
+                    : Math.max(0, grossValue - borrowedUsdt);
 
                 const explicitCostBasis = CryptoAPI.parseNumericValue(
                     item.cost_basis ?? item.total_cost ?? item.invested_amount ?? item.total_buy
@@ -106,10 +113,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     item.unrealized_pnl_percentage ?? item.pnl_percentage ?? item.pnl_percent ?? item.profit_loss_percentage
                 );
 
-                const hasCostBasis = costBasis > 0 && estimatedValue >= 0;
-                const pnlUsd = hasCostBasis ? (estimatedValue - costBasis) : (explicitPnlUsd ?? 0);
+                const hasCostBasis = costBasis > 0 && grossValue >= 0;
+                const pnlUsd = hasCostBasis ? (grossValue - costBasis) : (explicitPnlUsd ?? 0);
                 const pnlPct = hasCostBasis
-                    ? ((estimatedValue - costBasis) / costBasis) * 100
+                    ? ((grossValue - costBasis) / costBasis) * 100
                     : (explicitPnlPct ?? 0);
                 const hasPnl = hasCostBasis || explicitPnlUsd !== null || explicitPnlPct !== null;
 
@@ -122,6 +129,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     avgPrice,
                     currentPrice,
                     estimatedValue,
+                    grossValue,
+                    leverage,
+                    marginUsdt,
+                    borrowedUsdt,
                     costBasis,
                     pnlUsd,
                     pnlPct,
@@ -139,11 +150,25 @@ document.addEventListener('DOMContentLoaded', () => {
             const symbol = String(tx.coin_symbol ?? tx.symbol ?? coinMeta.symbol ?? '-').toUpperCase();
             const name = String(tx.coin_name ?? tx.name ?? coinMeta.name ?? symbol);
             const amount = Number(tx.amount ?? tx.quantity ?? 0);
-            const price = Number(tx.price ?? tx.price_per_unit ?? tx.execution_price ?? 0);
-            const total = Number(tx.total ?? tx.total_price ?? tx.total_usdt ?? (amount * price));
+            const price = Number(tx.price_at_transaction ?? tx.price ?? tx.price_per_unit ?? tx.execution_price ?? 0);
+            const total = Number(tx.total_usdt ?? tx.total ?? tx.total_price ?? (amount * price));
+            const leverage = Math.max(1, Number(tx.leverage ?? 1) || 1);
+            const rawMargin = Number(tx.margin_usdt ?? 0);
+            const marginUsdt = rawMargin > 0 ? rawMargin : total;
             const createdAt = tx.created_at ?? tx.executed_at ?? tx.date ?? tx.timestamp ?? null;
 
-            return { type, symbol, name, amount, price, total, createdAt };
+            return {
+                id: tx.id ?? null,
+                type,
+                leverage,
+                symbol,
+                name,
+                amount,
+                price,
+                total,
+                marginUsdt,
+                createdAt,
+            };
         });
     }
 
@@ -183,7 +208,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         <a href="${detailUrl}" class="flex items-center gap-2.5">
                             ${avatar}
                             <div>
-                                <div class="font-medium text-[#EAECEF] group-hover:text-white transition">${CryptoAPI.escapeHtml(h.name)}</div>
+                                <div class="font-medium text-[#EAECEF] group-hover:text-white transition flex items-center gap-1.5">
+                                    <span>${CryptoAPI.escapeHtml(h.name)}</span>
+                                    ${h.leverage > 1 ? `<span class="px-1.5 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[10px] font-semibold text-[#F0B90B] tabular-nums">${h.leverage}x</span>` : ''}
+                                </div>
                                 <div class="text-[11px] text-[#848E9C] tabular-nums">${CryptoAPI.escapeHtml(h.symbol)} &bull; ${sharePct}%</div>
                             </div>
                         </a>
@@ -218,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const typeVal = txTypeFilter.value;
         const query = txSearch.value.trim().toLowerCase();
 
-        const filtered = allTransactions.filter((tx) => {
+        filteredTransactionsCache = allTransactions.filter((tx) => {
             if (typeVal !== 'ALL' && tx.type !== typeVal) return false;
             if (query && !tx.symbol.toLowerCase().includes(query) && !tx.name.toLowerCase().includes(query)) {
                 return false;
@@ -226,10 +254,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return true;
         });
 
-        if (filtered.length === 0) {
+        if (filteredTransactionsCache.length === 0) {
             txTbody.innerHTML = `
                 <tr>
-                    <td colspan="6" class="py-8 px-4 text-center text-xs text-[#848E9C]">
+                    <td colspan="7" class="py-8 px-4 text-center text-xs text-[#848E9C]">
                         Belum ada riwayat transaksi yang cocok.
                     </td>
                 </tr>
@@ -237,17 +265,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        txTbody.innerHTML = filtered.map((tx) => {
+        txTbody.innerHTML = filteredTransactionsCache.map((tx, idx) => {
             const isBuy = tx.type === 'BUY';
             const typeClass = isBuy ? 'text-[#0ECB81]' : 'text-[#F6465D]';
+            const levBadge = tx.leverage > 1
+                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[10px] font-semibold text-[#F0B90B] tabular-nums">${tx.leverage}x</span>`
+                : '<span class="ml-1.5 text-[10px] text-[#848E9C]">Spot</span>';
 
             return `
                 <tr class="hover:bg-[#1E2329] transition">
                     <td class="py-2.5 pl-4 pr-3 text-xs text-[#848E9C] tabular-nums whitespace-nowrap">
                         ${CryptoAPI.escapeHtml(CryptoAPI.formatDate(tx.createdAt))}
                     </td>
-                    <td class="py-2.5 px-3">
-                        <span class="text-xs font-semibold ${typeClass}">${tx.type}</span>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span class="text-xs font-semibold ${typeClass}">${tx.type}</span>${levBadge}
                     </td>
                     <td class="py-2.5 px-3">
                         <span class="font-medium text-[#EAECEF]">${CryptoAPI.escapeHtml(tx.symbol)}</span>
@@ -259,8 +290,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="py-2.5 px-3 text-right text-[#B7BDC6] tabular-nums">
                         ${CryptoAPI.formatUSD(tx.price)}
                     </td>
-                    <td class="py-2.5 pl-3 pr-4 text-right font-medium text-[#EAECEF] tabular-nums">
-                        ${CryptoAPI.formatUSD(tx.total)}
+                    <td class="py-2.5 px-3 text-right font-medium text-[#EAECEF] tabular-nums">
+                        <div>${CryptoAPI.formatUSD(tx.total)}</div>
+                        ${tx.leverage > 1 ? `<div class="text-[10px] text-[#848E9C]">Margin: ${CryptoAPI.formatUSD(tx.marginUsdt)}</div>` : ''}
+                    </td>
+                    <td class="py-2.5 pl-3 pr-4 text-right">
+                        <button type="button" data-view-receipt="${idx}"
+                                class="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#EAECEF] transition cursor-pointer whitespace-nowrap">
+                            Lihat Bukti
+                        </button>
                     </td>
                 </tr>
             `;
@@ -433,7 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (labelEl) labelEl.textContent = isLoading ? loadingText : defaultText;
     }
 
-    async function fetchTransactionsPdfBlob() {
+    async function fetchTransactionsPdfBlob(transactionId = null) {
         if (!CryptoAPI.isAuthenticated()) {
             CryptoAPI.showToast('Silakan masuk terlebih dahulu untuk mengakses laporan PDF.', 'info');
             setTimeout(() => { window.location.href = '/login'; }, 700);
@@ -442,14 +480,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const token = CryptoAPI.getToken();
         const params = new URLSearchParams();
-        const typeVal = txTypeFilter?.value || 'ALL';
-        const query = (txSearch?.value || '').trim();
+        if (transactionId) {
+            params.set('transaction_id', String(transactionId));
+        } else {
+            const typeVal = txTypeFilter?.value || 'ALL';
+            const query = (txSearch?.value || '').trim();
 
-        if (typeVal !== 'ALL') {
-            params.set('type', typeVal.toLowerCase());
-        }
-        if (query) {
-            params.set('search', query);
+            if (typeVal !== 'ALL') {
+                params.set('type', typeVal.toLowerCase());
+            }
+            if (query) {
+                params.set('search', query);
+            }
         }
 
         const qs = params.toString();
@@ -500,10 +542,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return new Blob([rawBlob], { type: 'application/pdf' });
     }
 
-    function triggerPdfDownload(url) {
+    function triggerPdfDownload(url, filename = PDF_DOWNLOAD_FILENAME) {
         const link = document.createElement('a');
         link.href = url;
-        link.download = PDF_DOWNLOAD_FILENAME;
+        link.download = filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -512,36 +554,213 @@ document.addEventListener('DOMContentLoaded', () => {
     function closePdfPreviewModal() {
         if (!pdfPreviewModal) return;
         pdfPreviewModal.classList.add('hidden');
-        if (pdfPreviewFrame) {
-            pdfPreviewFrame.src = 'about:blank';
-        }
-        if (previewObjectUrl) {
-            URL.revokeObjectURL(previewObjectUrl);
-            previewObjectUrl = null;
+        activeReceiptTxId = null;
+        if (receiptPreviewBody) {
+            receiptPreviewBody.innerHTML = '';
         }
     }
 
-    async function previewTransactionsPdf() {
-        setPdfButtonLoading(previewPdfBtn, previewPdfIcon, previewPdfSpinner, previewPdfLabel, true, 'Memuat Preview...', 'Lihat PDF (Preview)');
+    function openTransactionReceiptModal(tx) {
+        if (!pdfPreviewModal || !receiptPreviewBody) return;
+
+        activeReceiptTxId = tx.id || null;
+        const user = CryptoAPI.getUser() || {};
+        const isBuy = tx.type === 'BUY';
+        const refCode = tx.id ? `#TX-${String(tx.id).padStart(5, '0')}` : '#TX-LIVE';
+        const levLabel = tx.leverage > 1 ? `Margin ${tx.leverage}x` : 'Spot 1x';
+        const statusBadge = isBuy
+            ? 'bg-[#0ECB81]/15 border-[#0ECB81]/40 text-[#0ECB81]'
+            : 'bg-[#F6465D]/15 border-[#F6465D]/40 text-[#F6465D]';
+
+        if (pdfPreviewTitle) {
+            pdfPreviewTitle.textContent = `Bukti Transaksi ${refCode}`;
+        }
+        if (pdfPreviewSubtitle) {
+            pdfPreviewSubtitle.textContent = `${tx.name} (${tx.symbol}) • ${CryptoAPI.formatDate(tx.createdAt)}`;
+        }
+
+        receiptPreviewBody.innerHTML = `
+            <div class="max-w-lg mx-auto rounded-xl border border-[#2B3139] bg-[#181A20] overflow-hidden shadow-lg">
+                <div class="p-5 border-b border-[#2B3139] bg-gradient-to-br from-[#181A20] to-[#0B0E11] flex items-start justify-between gap-3">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[#0ECB81]/40 bg-[#0ECB81]/10 text-[10px] font-semibold text-[#0ECB81] uppercase tracking-wider mb-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81]"></span>
+                            Transaksi Terverifikasi
+                        </div>
+                        <h4 class="text-base font-bold text-[#EAECEF]">YZ Cryptocurrency</h4>
+                        <p class="text-xs text-[#848E9C] mt-0.5">Referensi: <span class="font-mono text-[#EAECEF]">${CryptoAPI.escapeHtml(refCode)}</span></p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-md border text-xs font-semibold ${statusBadge}">
+                        ${isBuy ? 'BELI (BUY)' : 'JUAL (SELL)'} &bull; ${CryptoAPI.escapeHtml(levLabel)}
+                    </span>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <div class="rounded-lg border border-[#2B3139] bg-[#0B0E11] p-4 text-center">
+                        <p class="text-[11px] uppercase tracking-wide text-[#848E9C]">Nilai Posisi Transaksi</p>
+                        <p class="mt-1 text-2xl font-bold text-[#EAECEF] tabular-nums">${CryptoAPI.formatUSD(tx.total)} <span class="text-xs font-medium text-[#848E9C]">USDT</span></p>
+                        <p class="mt-1 text-xs text-[#B7BDC6] tabular-nums">
+                            ${CryptoAPI.formatQuantity(tx.amount)} ${CryptoAPI.escapeHtml(tx.symbol)} @ ${CryptoAPI.formatUSD(tx.price)}
+                        </p>
+                    </div>
+
+                    <div class="divide-y divide-[#2B3139] text-xs rounded-lg border border-[#2B3139] bg-[#0B0E11]/60 px-4">
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Aset Kripto</span>
+                            <span class="font-semibold text-[#EAECEF]">${CryptoAPI.escapeHtml(tx.name)} (${CryptoAPI.escapeHtml(tx.symbol)})</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Mode &amp; Leverage</span>
+                            <span class="font-semibold ${tx.leverage > 1 ? 'text-[#F0B90B]' : 'text-[#EAECEF]'}">${CryptoAPI.escapeHtml(levLabel)}</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Jumlah Koin</span>
+                            <span class="font-mono text-[#EAECEF] tabular-nums">${CryptoAPI.formatQuantity(tx.amount)} ${CryptoAPI.escapeHtml(tx.symbol)}</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Harga Eksekusi</span>
+                            <span class="font-mono text-[#EAECEF] tabular-nums">${CryptoAPI.formatUSD(tx.price)}</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">${isBuy ? 'Margin Digunakan' : 'Dana Diterima ke Wallet'}</span>
+                            <span class="font-mono font-semibold text-[#EAECEF] tabular-nums">${CryptoAPI.formatUSD(tx.marginUsdt)} USDT</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Waktu Transaksi</span>
+                            <span class="text-[#EAECEF] tabular-nums">${CryptoAPI.escapeHtml(CryptoAPI.formatDate(tx.createdAt))}</span>
+                        </div>
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                            <span class="text-[#848E9C]">Akun Trader</span>
+                            <span class="text-[#EAECEF] truncate max-w-[220px]">${CryptoAPI.escapeHtml(user.name || user.email || 'Trader')}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        pdfPreviewModal.classList.remove('hidden');
+    }
+
+    function previewTransactionsPdf() {
+        if (!pdfPreviewModal || !receiptPreviewBody) return;
+
+        activeReceiptTxId = null;
+        const user = CryptoAPI.getUser() || {};
+        const typeVal = txTypeFilter?.value || 'ALL';
+        const query = (txSearch?.value || '').trim();
+
+        const totalBuy = filteredTransactionsCache
+            .filter((t) => t.type === 'BUY')
+            .reduce((sum, t) => sum + t.total, 0);
+        const totalSell = filteredTransactionsCache
+            .filter((t) => t.type === 'SELL')
+            .reduce((sum, t) => sum + t.total, 0);
+
+        if (pdfPreviewTitle) {
+            pdfPreviewTitle.textContent = 'Pratinjau Bukti & Laporan Transaksi';
+        }
+        if (pdfPreviewSubtitle) {
+            pdfPreviewSubtitle.textContent = `Filter: ${typeVal}${query ? ` • Pencarian: ${query}` : ''} • ${filteredTransactionsCache.length} transaksi`;
+        }
+
+        const rowsHtml = filteredTransactionsCache.length === 0
+            ? `<tr><td colspan="7" class="py-8 text-center text-xs text-[#848E9C]">Tidak ada transaksi yang sesuai filter saat ini.</td></tr>`
+            : filteredTransactionsCache.map((tx, idx) => `
+                <tr class="hover:bg-[#1E2329]/70 transition">
+                    <td class="py-2.5 pl-3 pr-2 text-[11px] text-[#848E9C] tabular-nums whitespace-nowrap">${CryptoAPI.escapeHtml(CryptoAPI.formatDate(tx.createdAt))}</td>
+                    <td class="py-2.5 px-2 whitespace-nowrap">
+                        <span class="text-[11px] font-semibold ${tx.type === 'BUY' ? 'text-[#0ECB81]' : 'text-[#F6465D]'}">${tx.type}</span>
+                        ${tx.leverage > 1 ? `<span class="ml-1 px-1 py-0.5 rounded bg-[#F0B90B]/15 text-[10px] font-semibold text-[#F0B90B]">${tx.leverage}x</span>` : ''}
+                    </td>
+                    <td class="py-2.5 px-2 text-xs font-medium text-[#EAECEF]">${CryptoAPI.escapeHtml(tx.symbol)}</td>
+                    <td class="py-2.5 px-2 text-right text-xs text-[#EAECEF] tabular-nums">${CryptoAPI.formatQuantity(tx.amount)}</td>
+                    <td class="py-2.5 px-2 text-right text-xs text-[#B7BDC6] tabular-nums">${CryptoAPI.formatUSD(tx.price)}</td>
+                    <td class="py-2.5 px-2 text-right text-xs font-medium text-[#EAECEF] tabular-nums">${CryptoAPI.formatUSD(tx.total)}</td>
+                    <td class="py-2.5 pl-2 pr-3 text-right">
+                        <button type="button" data-modal-receipt="${idx}" class="px-2 py-1 rounded border border-[#2B3139] bg-[#181A20] hover:bg-[#2B3139] text-[10px] font-medium text-[#EAECEF] cursor-pointer">Detail</button>
+                    </td>
+                </tr>
+            `).join('');
+
+        receiptPreviewBody.innerHTML = `
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="rounded-lg border border-[#2B3139] bg-[#181A20] p-3.5">
+                        <p class="text-[11px] text-[#848E9C]">Identitas Akun</p>
+                        <p class="mt-1 text-xs font-semibold text-[#EAECEF] truncate">${CryptoAPI.escapeHtml(user.name || 'Trader')}</p>
+                        <p class="text-[11px] text-[#848E9C] truncate">${CryptoAPI.escapeHtml(user.email || '-')}</p>
+                    </div>
+                    <div class="rounded-lg border border-[#2B3139] bg-[#181A20] p-3.5">
+                        <p class="text-[11px] text-[#848E9C]">Saldo USDT Saat Ini</p>
+                        <p class="mt-1 text-sm font-bold text-[#0ECB81] tabular-nums">${CryptoAPI.formatUSD(currentUsdtBalance)} USDT</p>
+                        <p class="text-[11px] text-[#848E9C] tabular-nums">Total transaksi: ${filteredTransactionsCache.length}</p>
+                    </div>
+                    <div class="rounded-lg border border-[#2B3139] bg-[#181A20] p-3.5">
+                        <p class="text-[11px] text-[#848E9C]">Volume Beli / Jual</p>
+                        <p class="mt-1 text-xs font-semibold text-[#0ECB81] tabular-nums">Beli: ${CryptoAPI.formatUSD(totalBuy)}</p>
+                        <p class="text-xs font-semibold text-[#F6465D] tabular-nums">Jual: ${CryptoAPI.formatUSD(totalSell)}</p>
+                    </div>
+                </div>
+
+                <div class="rounded-lg border border-[#2B3139] bg-[#181A20] overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-[#2B3139] text-[10px] font-medium uppercase tracking-wide text-[#848E9C]">
+                                    <th class="py-2 pl-3 pr-2">Waktu</th>
+                                    <th class="py-2 px-2">Tipe</th>
+                                    <th class="py-2 px-2">Koin</th>
+                                    <th class="py-2 px-2 text-right">Jumlah</th>
+                                    <th class="py-2 px-2 text-right">Harga</th>
+                                    <th class="py-2 px-2 text-right">Nilai Posisi</th>
+                                    <th class="py-2 pl-2 pr-3 text-right">Bukti</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#2B3139]">
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        pdfPreviewModal.classList.remove('hidden');
+    }
+
+    async function handlePdfAction(openInNewTab = false) {
+        const targetBtn = openInNewTab ? pdfPreviewNewTabBtn : pdfPreviewDownloadBtn;
+        const originalText = targetBtn?.textContent || '';
+        if (targetBtn) {
+            targetBtn.disabled = true;
+            targetBtn.textContent = 'Memuat PDF...';
+        }
+
+        let objectUrl = null;
         try {
-            const pdfBlob = await fetchTransactionsPdfBlob();
+            const pdfBlob = await fetchTransactionsPdfBlob(activeReceiptTxId);
             if (!pdfBlob) return;
 
-            if (previewObjectUrl) {
-                URL.revokeObjectURL(previewObjectUrl);
-            }
-            previewObjectUrl = URL.createObjectURL(pdfBlob);
+            objectUrl = URL.createObjectURL(pdfBlob);
+            const filename = activeReceiptTxId
+                ? `Bukti_Transaksi_${activeReceiptTxId}_YZ_Cryptocurrency.pdf`
+                : PDF_DOWNLOAD_FILENAME;
 
-            if (pdfPreviewModal && pdfPreviewFrame) {
-                pdfPreviewFrame.src = previewObjectUrl;
-                pdfPreviewModal.classList.remove('hidden');
+            if (openInNewTab) {
+                window.open(objectUrl, '_blank');
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
             } else {
-                window.open(previewObjectUrl, '_blank');
+                triggerPdfDownload(objectUrl, filename);
+                CryptoAPI.showToast(`${filename} berhasil diunduh.`, 'success');
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
             }
         } catch (err) {
-            CryptoAPI.showToast(err.message || 'Gagal membuka pratinjau PDF.', 'error');
+            CryptoAPI.showToast(err.message || 'Gagal memproses file PDF.', 'error');
         } finally {
-            setPdfButtonLoading(previewPdfBtn, previewPdfIcon, previewPdfSpinner, previewPdfLabel, false, 'Memuat Preview...', 'Lihat PDF (Preview)');
+            if (targetBtn) {
+                targetBtn.disabled = false;
+                targetBtn.textContent = originalText;
+            }
         }
     }
 
@@ -549,11 +768,11 @@ document.addEventListener('DOMContentLoaded', () => {
         setPdfButtonLoading(exportPdfBtn, exportPdfIcon, exportPdfSpinner, exportPdfLabel, true, 'Membuat PDF...', 'Download PDF');
         let objectUrl = null;
         try {
-            const pdfBlob = await fetchTransactionsPdfBlob();
+            const pdfBlob = await fetchTransactionsPdfBlob(null);
             if (!pdfBlob) return;
 
             objectUrl = URL.createObjectURL(pdfBlob);
-            triggerPdfDownload(objectUrl);
+            triggerPdfDownload(objectUrl, PDF_DOWNLOAD_FILENAME);
             CryptoAPI.showToast(`Laporan ${PDF_DOWNLOAD_FILENAME} berhasil diunduh.`, 'success');
         } catch (err) {
             CryptoAPI.showToast(err.message || 'Gagal mengunduh laporan PDF.', 'error');
@@ -571,21 +790,26 @@ document.addEventListener('DOMContentLoaded', () => {
     previewPdfBtn?.addEventListener('click', previewTransactionsPdf);
     exportPdfBtn?.addEventListener('click', exportTransactionsPdf);
 
+    txTbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-view-receipt]');
+        if (!btn) return;
+        const tx = filteredTransactionsCache[Number(btn.dataset.viewReceipt)];
+        if (tx) openTransactionReceiptModal(tx);
+    });
+
+    receiptPreviewBody?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-modal-receipt]');
+        if (!btn) return;
+        const tx = filteredTransactionsCache[Number(btn.dataset.modalReceipt)];
+        if (tx) openTransactionReceiptModal(tx);
+    });
+
     pdfPreviewCloseBtn?.addEventListener('click', closePdfPreviewModal);
     pdfPreviewModal?.addEventListener('click', (e) => {
         if (e.target === pdfPreviewModal) closePdfPreviewModal();
     });
-    pdfPreviewNewTabBtn?.addEventListener('click', () => {
-        if (previewObjectUrl) {
-            window.open(previewObjectUrl, '_blank');
-        }
-    });
-    pdfPreviewDownloadBtn?.addEventListener('click', () => {
-        if (previewObjectUrl) {
-            triggerPdfDownload(previewObjectUrl);
-            CryptoAPI.showToast(`Laporan ${PDF_DOWNLOAD_FILENAME} berhasil diunduh.`, 'success');
-        }
-    });
+    pdfPreviewNewTabBtn?.addEventListener('click', () => handlePdfAction(true));
+    pdfPreviewDownloadBtn?.addEventListener('click', () => handlePdfAction(false));
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && pdfPreviewModal && !pdfPreviewModal.classList.contains('hidden')) {
             closePdfPreviewModal();

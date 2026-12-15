@@ -23,7 +23,12 @@
             </div>
 
             <div>
-                <label for="password" class="block text-xs font-medium text-[#848E9C] mb-1">Password</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label for="password" class="block text-xs font-medium text-[#848E9C]">Password</label>
+                    <a href="{{ route('password.request') }}" class="text-[11px] font-medium text-[#B7BDC6] hover:text-[#EAECEF] hover:underline">
+                        Lupa password?
+                    </a>
+                </div>
                 <div class="relative">
                     <input id="password" name="password" type="password" required autocomplete="current-password"
                            placeholder="Masukkan password"

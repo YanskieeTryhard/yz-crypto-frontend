@@ -22,6 +22,14 @@ Route::get('/register', function () {
     return view('auth.register');
 })->name('register');
 
+Route::get('/forgot-password', function () {
+    return view('auth.forgot-password');
+})->name('password.request');
+
+Route::get('/reset-password', function () {
+    return view('auth.forgot-password');
+})->name('password.reset');
+
 Route::get('/coins/{id}', function (string $id) {
     return view('coins.show', ['coinId' => $id]);
 })->name('coins.show');

@@ -109,7 +109,7 @@
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                         </svg>
-                        <span id="preview-pdf-label">Lihat PDF (Preview)</span>
+                        <span id="preview-pdf-label">Lihat Bukti Transaksi</span>
                     </button>
                     <button id="export-pdf-btn" type="button"
                             class="h-8 inline-flex items-center gap-1.5 rounded-md border border-[#2B3139] bg-[#2B3139] hover:bg-[#363D47] disabled:opacity-50 disabled:cursor-not-allowed px-3 text-xs font-medium text-[#EAECEF] transition cursor-pointer whitespace-nowrap">
@@ -129,16 +129,17 @@
                     <thead>
                         <tr class="border-b border-[#2B3139] text-[11px] font-medium uppercase tracking-wide text-[#848E9C]">
                             <th class="py-2.5 pl-4 pr-3">Waktu</th>
-                            <th class="py-2.5 px-3">Tipe</th>
+                            <th class="py-2.5 px-3">Tipe &amp; Leverage</th>
                             <th class="py-2.5 px-3">Koin</th>
                             <th class="py-2.5 px-3 text-right">Jumlah</th>
                             <th class="py-2.5 px-3 text-right">Harga Satuan</th>
-                            <th class="py-2.5 pl-3 pr-4 text-right">Total Nilai (USDT)</th>
+                            <th class="py-2.5 px-3 text-right">Nilai Posisi / Margin</th>
+                            <th class="py-2.5 pl-3 pr-4 text-right">Bukti</th>
                         </tr>
                     </thead>
                     <tbody id="transactions-table-body" class="divide-y divide-[#2B3139] text-[13px]">
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-xs text-[#848E9C]">Memuat riwayat transaksi...</td>
+                            <td colspan="7" class="py-8 text-center text-xs text-[#848E9C]">Memuat riwayat transaksi...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -147,21 +148,21 @@
     </div>
 </div>
 
-<!-- PDF Preview Modal -->
-<div id="pdf-preview-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title">
-    <div class="w-full max-w-5xl h-[88vh] rounded-lg border border-[#2B3139] bg-[#181A20] flex flex-col overflow-hidden">
+<!-- Transaction Receipt & PDF Preview Modal -->
+<div id="pdf-preview-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title">
+    <div class="w-full max-w-4xl max-h-[90vh] rounded-xl border border-[#2B3139] bg-[#181A20] flex flex-col overflow-hidden shadow-2xl">
         <div class="px-4 py-3 border-b border-[#2B3139] flex flex-wrap items-center justify-between gap-3 bg-[#181A20]">
             <div>
-                <h3 id="pdf-preview-title" class="text-sm font-semibold text-[#EAECEF]">Pratinjau Laporan Transaksi (PDF)</h3>
-                <p class="text-[11px] text-[#848E9C]">Laporan_Transaksi_YZ_Cryptocurrency.pdf</p>
+                <h3 id="pdf-preview-title" class="text-sm font-semibold text-[#EAECEF]">Bukti Transaksi Resmi</h3>
+                <p id="pdf-preview-subtitle" class="text-[11px] text-[#848E9C]">YZ Cryptocurrency &bull; Laporan_Transaksi_YZ_Cryptocurrency.pdf</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <button id="pdf-preview-newtab" type="button"
-                        class="h-8 inline-flex items-center rounded-md border border-[#2B3139] bg-[#2B3139] hover:bg-[#363D47] px-3 text-xs font-medium text-[#EAECEF] transition cursor-pointer">
-                    Buka di Tab Baru
+                        class="h-8 inline-flex items-center rounded-md border border-[#2B3139] bg-[#2B3139] hover:bg-[#363D47] disabled:opacity-50 px-3 text-xs font-medium text-[#EAECEF] transition cursor-pointer">
+                    Buka PDF di Tab Baru
                 </button>
                 <button id="pdf-preview-download" type="button"
-                        class="h-8 inline-flex items-center rounded-md bg-[#EAECEF] hover:bg-white px-3 text-xs font-semibold text-[#0B0E11] transition cursor-pointer">
+                        class="h-8 inline-flex items-center rounded-md bg-[#EAECEF] hover:bg-white disabled:opacity-50 px-3 text-xs font-semibold text-[#0B0E11] transition cursor-pointer">
                     Download PDF
                 </button>
                 <button id="pdf-preview-close" type="button"
@@ -170,9 +171,7 @@
                 </button>
             </div>
         </div>
-        <div class="flex-1 bg-[#0B0E11]">
-            <iframe id="pdf-preview-frame" class="w-full h-full border-0 bg-white" title="Pratinjau Laporan Transaksi PDF"></iframe>
-        </div>
+        <div id="receipt-preview-body" class="flex-1 overflow-y-auto bg-[#0B0E11] p-4 sm:p-6"></div>
     </div>
 </div>
 @endsection

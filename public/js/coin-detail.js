@@ -25,8 +25,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const tradeCoinEl = document.getElementById('trade-coin-balance');
     const tradeInlineUsdtHint = document.getElementById('trade-inline-usdt-hint');
     const buyRemainingBox = document.getElementById('buy-remaining-box');
+    const buyMarginRequiredEl = document.getElementById('buy-margin-required');
     const buyRemainingUsdtEl = document.getElementById('buy-remaining-usdt');
     const buyInsufficientWarning = document.getElementById('buy-insufficient-warning');
+    const leverageSection = document.getElementById('leverage-section');
+    const leverageModeBadge = document.getElementById('leverage-mode-badge');
+    const leverageHint = document.getElementById('leverage-hint');
+    const leverageButtons = document.querySelectorAll('.lev-btn');
     const tradePriceDisplay = document.getElementById('trade-price-display');
     const tradeAmountInput = document.getElementById('trade-amount');
     const tradeTotalInput = document.getElementById('trade-total');
@@ -39,6 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentCoin = null;
     let tradeSide = 'buy';
+    let selectedLeverage = 1;
+    let ownedPositionLeverage = 1;
     let activeTimeframe = '24h';
     let priceChart = null;
     let usdtBalance = null;
@@ -55,12 +62,48 @@ document.addEventListener('DOMContentLoaded', () => {
         tradeAlert.classList.remove('hidden');
     }
 
+    function setLeverage(leverage) {
+        selectedLeverage = Math.max(1, Number(leverage) || 1);
+        leverageButtons.forEach((btn) => {
+            const isActive = Number(btn.dataset.leverage) === selectedLeverage;
+            btn.className = isActive
+                ? 'lev-btn py-1 rounded-md border border-[#EAECEF] bg-[#2B3139] text-[11px] font-semibold text-[#EAECEF] tabular-nums cursor-pointer transition'
+                : 'lev-btn py-1 rounded-md border border-[#2B3139] bg-[#0B0E11] hover:bg-[#2B3139] text-[11px] font-medium text-[#B7BDC6] tabular-nums cursor-pointer transition';
+        });
+
+        if (leverageModeBadge) {
+            leverageModeBadge.textContent = selectedLeverage > 1 ? `${selectedLeverage}x Margin` : '1x Spot';
+            leverageModeBadge.className = selectedLeverage > 1
+                ? 'px-1.5 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[10px] font-semibold text-[#F0B90B] tabular-nums'
+                : 'px-1.5 py-0.5 rounded bg-[#2B3139] text-[10px] font-semibold text-[#EAECEF] tabular-nums';
+        }
+        if (leverageHint) {
+            leverageHint.classList.toggle('hidden', selectedLeverage <= 1);
+        }
+
+        if (tradeSide === 'buy' && currentCoin) {
+            tradeSubmitBtn.textContent = selectedLeverage > 1
+                ? `Beli ${currentCoin.symbol} (${selectedLeverage}x)`
+                : `Beli ${currentCoin.symbol}`;
+        }
+
+        updateBuyRemainingDisplay();
+    }
+
     function updateBuyRemainingDisplay() {
         if (tradeSide !== 'buy') {
             buyRemainingBox.classList.add('hidden');
             return;
         }
         buyRemainingBox.classList.remove('hidden');
+
+        const total = parseFloat(tradeTotalInput.value);
+        const positionCost = Number.isFinite(total) && total > 0 ? total : 0;
+        const marginRequired = selectedLeverage > 1 ? positionCost / selectedLeverage : positionCost;
+
+        if (buyMarginRequiredEl) {
+            buyMarginRequiredEl.textContent = `${CryptoAPI.formatUSD(marginRequired)} USDT`;
+        }
 
         if (usdtBalance === null) {
             buyRemainingUsdtEl.textContent = '-';
@@ -69,9 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const total = parseFloat(tradeTotalInput.value);
-        const orderCost = Number.isFinite(total) && total > 0 ? total : 0;
-        const remaining = usdtBalance - orderCost;
+        const remaining = usdtBalance - marginRequired;
 
         if (remaining < 0) {
             buyRemainingUsdtEl.textContent = `${CryptoAPI.formatUSD(remaining)} USDT`;
@@ -95,14 +136,16 @@ document.addEventListener('DOMContentLoaded', () => {
             balanceRowUsdt.className = 'flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#181A20] border border-[#2B3139]';
             balanceRowCoin.className = 'flex items-center justify-between px-2 py-1 rounded';
             tradeSubmitBtn.className = 'w-full rounded-md bg-[#0ECB81] hover:bg-[#0BB974] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 text-xs font-semibold text-[#0B0E11] transition cursor-pointer';
-            tradeSubmitBtn.textContent = `Beli ${symbol}`;
+            tradeSubmitBtn.textContent = selectedLeverage > 1 ? `Beli ${symbol} (${selectedLeverage}x)` : `Beli ${symbol}`;
+            if (leverageSection) leverageSection.classList.remove('hidden');
         } else {
             tabSell.className = 'py-1.5 rounded text-xs font-semibold bg-[#F6465D] text-white transition cursor-pointer';
             tabBuy.className = 'py-1.5 rounded text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] transition cursor-pointer';
             balanceRowUsdt.className = 'flex items-center justify-between gap-2 px-2 py-1 rounded';
             balanceRowCoin.className = 'flex items-center justify-between px-2 py-1 rounded bg-[#181A20] border border-[#2B3139]';
             tradeSubmitBtn.className = 'w-full rounded-md bg-[#F6465D] hover:bg-[#E03A50] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 text-xs font-semibold text-white transition cursor-pointer';
-            tradeSubmitBtn.textContent = `Jual ${symbol}`;
+            tradeSubmitBtn.textContent = ownedPositionLeverage > 1 ? `Jual ${symbol} (${ownedPositionLeverage}x)` : `Jual ${symbol}`;
+            if (leverageSection) leverageSection.classList.add('hidden');
         }
         updateBuyRemainingDisplay();
     }
@@ -317,11 +360,14 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             ownedCoinBalance = CryptoAPI.parseNumericValue(matched?.amount ?? matched?.quantity ?? matched?.balance) ?? 0;
-            tradeCoinEl.textContent = `${CryptoAPI.formatQuantity(ownedCoinBalance)} ${currentCoin?.symbol || ''}`;
+            ownedPositionLeverage = Math.max(1, Number(matched?.leverage ?? 1) || 1);
+            const levLabel = ownedPositionLeverage > 1 && ownedCoinBalance > 0 ? ` (${ownedPositionLeverage}x)` : '';
+            tradeCoinEl.textContent = `${CryptoAPI.formatQuantity(ownedCoinBalance)} ${currentCoin?.symbol || ''}${levLabel}`;
             updateBuyRemainingDisplay();
         } catch {
             usdtBalance = null;
             ownedCoinBalance = null;
+            ownedPositionLeverage = 1;
             tradeUsdtEl.textContent = '-';
             tradeCoinEl.textContent = '-';
             tradeInlineUsdtHint.textContent = '';
@@ -379,6 +425,10 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBuy.addEventListener('click', () => setTradeSide('buy'));
     tabSell.addEventListener('click', () => setTradeSide('sell'));
 
+    leverageButtons.forEach((btn) => {
+        btn.addEventListener('click', () => setLeverage(btn.dataset.leverage));
+    });
+
     tfButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
             activeTimeframe = btn.dataset.tf;
@@ -417,9 +467,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     CryptoAPI.showToast('Saldo USDT tidak mencukupi atau belum login.', 'info');
                     return;
                 }
-                const targetUsd = usdtBalance * pct;
-                const qty = targetUsd / currentCoin.price;
-                tradeTotalInput.value = targetUsd.toFixed(2);
+                const targetMargin = usdtBalance * pct;
+                const targetPositionUsd = targetMargin * selectedLeverage;
+                const qty = targetPositionUsd / currentCoin.price;
+                tradeTotalInput.value = targetPositionUsd.toFixed(2);
                 tradeAmountInput.value = qty.toFixed(6);
             } else {
                 if (ownedCoinBalance === null || ownedCoinBalance <= 0) {
@@ -453,8 +504,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const estimatedTotal = qty * currentCoin.price;
-        if (tradeSide === 'buy' && usdtBalance !== null && estimatedTotal > usdtBalance + 1e-8) {
-            showTradeAlert(`Saldo USDT tidak mencukupi. Sisa saldo Anda: ${CryptoAPI.formatUSD(usdtBalance)} USDT.`);
+        const requiredMargin = selectedLeverage > 1 ? estimatedTotal / selectedLeverage : estimatedTotal;
+        if (tradeSide === 'buy' && usdtBalance !== null && requiredMargin > usdtBalance + 1e-8) {
+            showTradeAlert(`Saldo USDT tidak mencukupi. Margin dibutuhkan: ${CryptoAPI.formatUSD(requiredMargin)} USDT, sisa saldo: ${CryptoAPI.formatUSD(usdtBalance)} USDT.`);
             return;
         }
         if (tradeSide === 'sell' && ownedCoinBalance !== null && qty > ownedCoinBalance + 1e-8) {
@@ -467,6 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalUsdt = Number.isFinite(rawTotal) && rawTotal > 0
             ? Number(rawTotal.toFixed(8))
             : Number(estimatedTotal.toFixed(8));
+        const activeLeverage = tradeSide === 'buy' ? selectedLeverage : ownedPositionLeverage;
 
         tradeSubmitBtn.disabled = true;
         tradeSubmitBtn.textContent = 'Memproses Order...';
@@ -483,6 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     quantity: qty,
                     total_usdt: totalUsdt,
                     price: currentCoin.price,
+                    leverage: activeLeverage,
                 },
                 redirectOn401: true,
             });
